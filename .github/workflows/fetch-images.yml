@@ -1,0 +1,29 @@
+name: fetch-images
+on:
+  push:
+    paths: ['social/**/urls.txt']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download listed images
+        run: |
+          for f in $(git ls-files 'social/**/urls.txt'); do
+            d=$(dirname "$f")
+            while read -r u; do
+              [ -z "$u" ] && continue
+              n=$(basename "${u%%\?*}")
+              [ -f "$d/$n" ] || curl -sSfL -A "Mozilla/5.0" -o "$d/$n" "$u" || echo "fail $u"
+            done < "$f"
+          done
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add social
+          git diff --cached --quiet || git commit -m "Fetched images"
+          git push
